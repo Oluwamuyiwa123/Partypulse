@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PartyPulse - Find Local Events</title>
+    <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/feather-icons"></script>
+    <script src="https://cdn.jsdelivr.net/npm/feather-icons/dist/feather.min.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.3/dist/leaflet.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.3/dist/leaflet.css" />
+    <style>
+        #map { height: 400px; }
+        .event-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+        }
+        .theme-toggle {
+            transition: all 0.3s ease;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 dark:bg-gray-900 transition-colors duration-300">
+    <!-- Navigation -->
+    <nav class="bg-purple-600 dark:bg-purple-800 text-white shadow-lg">
+        <div class="container mx-auto px-4 py-3 flex justify-between items-center">
+            <div class="flex items-center space-x-2">
+                <i data-feather="star" class="w-6 h-6"></i>
+                <span class="font-bold text-xl">PartyPulse</span>
+            </div>
+            <div class="flex items-center space-x-4">
+                <a href="#" class="px-3 py-2 rounded-lg hover:bg-purple-500 dark:hover:bg-purple-700 transition">Events</a>
+                <a href="#" class="px-3 py-2 rounded-lg hover:bg-purple-500 dark:hover:bg-purple-700 transition">Create Event</a>
+                <a href="#" class="px-3 py-2 rounded-lg hover:bg-purple-500 dark:hover:bg-purple-700 transition">My Profile</a>
+                <button id="themeToggle" class="theme-toggle p-2 rounded-full bg-purple-500 dark:bg-purple-700">
+                    <i data-feather="moon" id="darkIcon" class="hidden w-5 h-5"></i>
+                    <i data-feather="sun" id="lightIcon" class="w-5 h-5"></i>
+                </button>
+                <button class="bg-white text-purple-600 px-4 py-2 rounded-full font-medium hover:bg-purple-100 transition">
+                    Sign In
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section class="relative bg-gradient-to-r from-purple-600 to-pink-500 text-white py-20 overflow-hidden">
+        <div class="absolute inset-0 opacity-20">
+            <div class="absolute inset-0 bg-[url('https://static.photos/abstract/1200x630/5')] bg-cover bg-center mix-blend-overlay"></div>
+        </div>
+        <div class="container mx-auto px-4 relative z-10">
+            <div class="max-w-3xl mx-auto text-center">
+                <h1 class="text-4xl md:text-6xl font-bold mb-6">Find Your Next Adventure</h1>
+                <p class="text-xl mb-8">Discover the hottest parties, meetups, and events happening near you</p>
+                <div class="flex flex-col sm:flex-row justify-center gap-4">
+                    <div class="relative flex-grow max-w-md">
+                        <input type="text" placeholder="Search by location or event..." 
+                               class="w-full px-5 py-3 rounded-full text-gray-800 focus:outline-none focus:ring-2 focus:ring-purple-500">
+                        <i data-feather="search" class="absolute right-5 top-3 text-gray-500"></i>
+                    </div>
+                    <button class="bg-white text-purple-600 px-6 py-3 rounded-full font-bold hover:bg-purple-100 transition whitespace-nowrap">
+                        Explore Events
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Main Content -->
+    <main class="container mx-auto px-4 py-12">
+        <div class="flex flex-col lg:flex-row gap-8">
+            <!-- Filters Sidebar -->
+            <aside class="lg:w-1/4 bg-white dark:bg-gray-800 rounded-xl shadow-md p-6 h-fit sticky top-4">
+                <h2 class="text-xl font-bold mb-4 dark:text-white">Filters</h2>
+                
+                <div class="space-y-6">
+                    <div>
+                        <h3 class="font-medium mb-2 dark:text-gray-300">Event Type</h3>
+                        <div class="space-y-2">
+                            <label class="flex items-center">
+                                <input type="checkbox" class="rounded text-purple-600 mr-2">
+                                <span class="dark:text-gray-300">Parties</span>
+                            </label>
+                            <label class="flex items-center">
+                                <input type="checkbox" class="rounded text-purple-600 mr-2">
+                                <span class="dark:text-gray-300">Hangouts</span>
+                            </label>
+                            <label class="flex items-center">
+                                <input type="checkbox" class="rounded text-purple-600 mr-2">
+                                <span class="dark:text-gray-300">Picnics</span>
+                            </label>
+                            <label class="flex items-center">
+                                <input type="checkbox" class="rounded text-purple-600 mr-2">
+                                <span class="dark:text-gray-300">Concerts</span>
+                            </label>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <h3 class="font-medium mb-2 dark:text-gray-300">Date Range</h3>
+                        <div class="space-y-2">
+                            <select class="w-full rounded-lg border-gray-300 dark:bg-gray-700 dark:text-gray-300">
+                                <option>This Weekend</option>
+                                <option>Next Week</option>
+                                <option>This Month</option>
+                                <option>Custom Range</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <h3 class="font-medium mb-2 dark:text-gray-300">Distance</h3>
+                        <input type="range" min="1" max="50" value="10" class="w-full accent-purple-600">
+                        <div class="flex justify-between text-sm text-gray-500 dark:text-gray-400 mt-1">
+                            <span>1 km</span>
+                            <span>25 km</span>
+                            <span>50 km</span>
+                        </div>
+                    </div>
+                    
+                    <button class="w-full bg-purple-600 hover:bg-purple-700 text-white py-2 rounded-lg transition">
+                        Apply Filters
+                    </button>
+                </div>
+            </aside>
+
+            <!-- Events Grid -->
+            <section class="lg:w-3/4">
+                <div class="flex justify-between items-center mb-8">
+                    <h2 class="text-2xl font-bold dark:text-white">Upcoming Events Near You</h2>
+                    <div class="flex items-center space-x-2">
+                        <span class="dark:text-gray-300">Sort by:</span>
+                        <select class="rounded-lg border-gray-300 dark:bg-gray-700 dark:text-gray-300">
+                            <option>Most Popular</option>
+                            <option>Closest</option>
+                            <option>Soonest</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <!-- Event Card 1 -->
+                    <div class="event-card bg-white dark:bg-gray-800 rounded-xl shadow-md overflow-hidden transition duration-300">
+                        <div class="relative">
+                            <img src="https://static.photos/people/640x360/1" alt="Beach Party" class="w-full h-48 object-cover">
+                            <div class="absolute top-3 right-3 bg-purple-600 text-white px-2 py-1 rounded-full text-xs font-bold">
+                                <i data-feather="users" class="inline w-3 h-3 mr-1"></i> 250+
+                            </div>
+                        </div>
+                        <div class="p-5">
+                            <div class="flex justify-between items-start mb-2">
+                                <h3 class="font-bold text-lg dark:text-white">Summer Beach Bash</h3>
+                                <span class="bg-pink-100 text-pink-800 text-xs px-2 py-1 rounded-full">Party</span>
+                            </div>
+                            <div class="flex items-center text-gray-500 dark:text-gray-400 mb-3">
+                                <i data-feather="calendar" class="w-4 h-4 mr-2"></i>
+                                <span>Sat, Jun 10 • 7:00 PM</span>
+                            </div>
+                            <div class="flex items-center text-gray-500 dark:text-gray-400 mb-4">
+                                <i data-feather="map-pin" class="w-4 h-4 mr-2"></i>
+                                <span>Sunset Beach • 2.5 km away</span>
+                            </div>
+                            <p class="text-gray-600 dark:text-gray-300 mb-4 line-clamp-2">Join us for the biggest beach party of the summer with live DJs, bonfires, and drinks!</p>
+                            <div class="flex justify-between items-center">
+                                <span class="text-purple-600 font-medium">Free</span>
+                                <button class="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg text-sm transition">
+                                    RSVP Now
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Event Card 2 -->
+                    <div class="event-card bg-white dark:bg-gray-800 rounded-xl shadow-md overflow-hidden transition duration-300">
+                        <div class="relative">
+                            <img src="https://static.photos/food/640x360/2" alt="Picnic" class="w-full h-48 object-cover">
+                            <div class="absolute top-3 right-3 bg-purple-600 text-white px-2 py-1 rounded-full text-xs font-bold">
+                                <i data-feather="users" class="inline w-3 h-3 mr-1"></i> 50+
+                            </div>
+                        </div>
+                        <div class="p-5">
+                            <div class="flex justify-between items-start mb-2">
+                                <h3 class="font-bold text-lg dark:text-white">Community Picnic</h3>
+                                <span class="bg-green-100 text-green-800 text-xs px-2 py-1 rounded-full">Picnic</span>
+                            </div>
+                            <div class="flex items-center text-gray-500 dark:text-gray-400 mb-3">
+                                <i data-feather="calendar" class="w-4 h-4 mr-2"></i>
+                                <span>Sun, Jun 11 • 12:00 PM</span>
+                            </div>
+                            <div class="flex items-center text-gray-500 dark:text-gray-400 mb-4">
+                                <i data-feather="map-pin" class="w-4 h-4 mr-2"></i>
+                                <span>Central Park • 1.8 km away</span>
+                            </div>
+                            <p class="text-gray-600 dark:text-gray-300 mb-4 line-clamp-2">Bring your favorite dish and join neighbors for a relaxing afternoon picnic with games and music.</p>
+                            <div class="flex justify-between items-center">
+                                <span class="text-purple-600 font-medium">Free</span>
+                                <button class="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg text-sm transition">
+                                    RSVP Now
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Event Card 3 -->
+                    <div class="event-card bg-white dark:bg-gray-800 rounded-xl shadow-md overflow-hidden transition duration-300">
+                        <div class="relative">
+                            <img src="https://static.photos/music/640x360/3" alt="Concert" class="w-full h-48 object-cover">
+                            <div class="absolute top-3 right-3 bg-purple-600 text-white px-2 py-1 rounded-full text-xs font-bold">
+                                <i data-feather="users" class="inline w-3 h-3 mr-1"></i> 500+
+                            </div>
+                        </div>
+                        <div class="p-5">
+                            <div class="flex justify-between items-start mb-2">
+                                <h3 class="font-bold text-lg dark:text-white">Local Band Night</h3>
+                                <span class="bg-yellow-100 text-yellow-800 text-xs px-2 py-1 rounded-full">Concert</span>
+                            </div>
+                            <div class="flex items-center text-gray-500 dark:text-gray-400 mb-3">
+                                <i data-feather="calendar" class="w-4 h-4 mr-2"></i>
+                                <span>Fri, Jun 9 • 8:00 PM</span>
+                            </div>
+                            <div class="flex items-center text-gray-500 dark:text-gray-400 mb-4">
+                                <i data-feather="map-pin" class="w-4 h-4 mr-2"></i>
+                                <span>Downtown Arena • 3.2 km away</span>
+                            </div>
+                            <p class="text-gray-600 dark:text-gray-300 mb-4 line-clamp-2">Experience the best local bands in an electrifying night of music and entertainment.</p>
+                            <div class="flex justify-between items-center">
+                                <span class="text-purple-600 font-medium">$15.00</span>
+                                <button class="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg text-sm transition">
+                                    Buy Tickets
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Map Section -->
+                <div class="mt-12">
+                    <h2 class="text-2xl font-bold mb-6 dark:text-white">Event Map</h2>
+                    <div id="map" class="rounded-xl shadow-lg"></div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-gray-800 text-white py-12">
+        <div class="container mx-auto px-4">
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-8">
+                <div>
+                    <h3 class="text-xl font-bold mb-4">PartyPulse</h3>
+                    <p class="text-gray-400">Find your perfect event and connect with your community.</p>
+                    <div class="flex space-x-4 mt-4">
+                        <a href="#" class="text-gray-400 hover:text-white transition"><i data-feather="facebook"></i></a>
+                        <a href="#" class="text-gray-400 hover:text-white transition"><i data-feather="twitter"></i></a>
+                        <a href="#" class="text-gray-400 hover:text-white transition"><i data-feather="instagram"></i></a>
+                    </div>
+                </div>
+                <div>
+                    <h4 class="font-bold mb-4">Explore</h4>
+                    <ul class="space-y-2">
+                        <li><a href="#" class="text-gray-400 hover:text-white transition">Events</a></li>
+                        <li><a href="#" class="text-gray-400 hover:text-white transition">Cities</a></li>
+                        <li><a href="#" class="text-gray-400 hover:text-white transition">Categories</a></li>
+                        <li><a href="#" class="text-gray-400 hover:text-white transition">Trending</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 class="font-bold mb-4">Hosting</h4>
+                    <ul class="space-y-2">
+                        <li><a href="#" class="text-gray-400 hover:text-white transition">Create Event</a></li>
+                        <li><a href="#" class="text-gray-400 hover:text-white transition">Pricing</a></li>
+                        <li><a href="#" class="text-gray-400 hover:text-white transition">Resources</a></li>
+                        <li><a href="#" class="text-gray-400 hover:text-white transition">Support</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 class="font-bold mb-4">Stay Updated</h4>
+                    <p class="text-gray-400 mb-4">Subscribe to our newsletter for the latest events.</p>
+                    <div class="flex">
+                        <input type="email" placeholder="Your email" class="px-4 py-2 w-full rounded-l-lg focus:outline-none text-gray-900">
+                        <button class="bg-purple-600 hover:bg-purple-700 px-4 py-2 rounded-r-lg transition">
+                            <i data-feather="send"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div class="border-t border-gray-700 mt-8 pt-8 text-center text-gray-400">
+                <p>© 2023 PartyPulse. All rights reserved.</p>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // Initialize map
+        document.addEventListener('DOMContentLoaded', function() {
+            // Theme toggle functionality
+            const themeToggle = document.getElementById('themeToggle');
+            const darkIcon = document.getElementById('darkIcon');
+            const lightIcon = document.getElementById('lightIcon');
+            const html = document.documentElement;
+            
+            themeToggle.addEventListener('click', () => {
+                html.classList.toggle('dark');
+                localStorage.theme = html.classList.contains('dark') ? 'dark' : 'light';
+                updateIcons();
+            });
+            
+            function updateIcons() {
+                if (html.classList.contains('dark')) {
+                    darkIcon.classList.remove('hidden');
+                    lightIcon.classList.add('hidden');
+                } else {
+                    lightIcon.classList.remove('hidden');
+                    darkIcon.classList.add('hidden');
+                }
+            }
+            
+            // Check for saved theme preference or use system preference
+            if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                html.classList.add('dark');
+            } else {
+                html.classList.remove('dark');
+            }
+            updateIcons();
+            
+            // Initialize map
+            const map = L.map('map').setView([51.505, -0.09], 13);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            }).addTo(map);
+            
+            // Add sample markers
+            L.marker([51.5, -0.09]).addTo(map)
+                .bindPopup('Summer Beach Party')
+                .openPopup();
+            
+            L.marker([51.51, -0.1]).addTo(map)
+                .bindPopup('Community Picnic');
+            
+            L.marker([51.49, -0.08]).addTo(map)
+                .bindPopup('Local Band Night');
+            
+            // Initialize feather icons
+            feather.replace();
+        });
+    </script>
+</body>
+</html>
+<script>
+  async function loadEvents() {
+    const res = await fetch("http://localhost:5000/api/events");
+    const events = await res.json();
+
+    const eventContainer = document.querySelector(".grid");
+    eventContainer.innerHTML = "";
+
+    events.forEach((event) => {
+      const div = document.createElement("div");
+      div.className = "bg-white p-6 rounded-2xl shadow-md";
+      div.innerHTML = `
+        <h3 class="font-semibold text-lg">${event.name}</h3>
+        <p class="text-gray-600">${event.description}</p>
+        <p class="text-sm text-gray-500">${event.date} at ${event.time}</p>
+        <p class="text-sm text-gray-500">${event.location}</p>
+      `;
+      eventContainer.appendChild(div);
+    });
+  }
+
+  loadEvents();
+</script>
